@@ -1,0 +1,20 @@
+[
+    {
+        "id": 1,
+        "nome": "X-Tudo Monstro",
+        "preco": 25.00,
+        "img": "https://img.freepik.com/fotos-gratis/hamburguer-de-vista-frontal-em-um-carrinho_141793-15542.jpg"
+    },
+    {
+        "id": 2,
+        "nome": "Batata Frita G",
+        "preco": 15.00,
+        "img": "https://img.freepik.com/fotos-gratis/batatas-fritas-crocantes_144627-18029.jpg"
+    },
+    {
+        "id": 3,
+        "nome": "Coca-Cola 2L",
+        "preco": 12.00,
+        "img": "https://m.media-amazon.com/images/I/51v8nyxSOYL._SL1500_.jpg"
+    }
+]

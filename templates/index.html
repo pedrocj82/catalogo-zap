@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cardápio Digital</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        .produto-img { height: 150px; object-fit: cover; width: 100%; }
+        .carrinho-flutuante {
+            position: fixed; bottom: 20px; right: 20px; z-index: 1000;
+            display: none; /* Escondido até adicionar item */
+        }
+    </style>
+</head>
+<body class="bg-light">
+
+    <div class="bg-success text-white p-3 text-center mb-4">
+        <h1>🍔 Lanchonete do Zé</h1>
+        <p>Escolha e peça pelo Zap!</p>
+    </div>
+
+    <div class="container mb-5">
+        <div class="row">
+            {% for produto in produtos %}
+            <div class="col-6 col-md-4 mb-4">
+                <div class="card shadow-sm">
+                    <img src="{{ produto.img }}" class="produto-img card-img-top" alt="{{ produto.nome }}">
+                    <div class="card-body p-2 text-center">
+                        <h6 class="card-title">{{ produto.nome }}</h6>
+                        <p class="text-success fw-bold">R$ {{ "%.2f"|format(produto.preco) }}</p>
+                        <button class="btn btn-outline-success btn-sm w-100" 
+                                onclick="adicionarAoCarrinho('{{ produto.nome }}', {{ produto.preco }})">
+                            + Adicionar
+                        </button>
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+
+    <div class="modal fade" id="modalCarrinho" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header bg-success text-white">
+                    <h5 class="modal-title">Seu Pedido</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <ul id="lista-itens" class="list-group mb-3"></ul>
+                    <h4 class="text-end">Total: R$ <span id="total-valor">0.00</span></h4>
+                    
+                    <hr>
+                    <label>Seu Nome:</label>
+                    <input type="text" id="cliente-nome" class="form-control mb-2" placeholder="Ex: João da Silva">
+                    
+                    <label>Endereço de Entrega:</label>
+                    <textarea id="cliente-endereco" class="form-control mb-2" placeholder="Rua, Número, Bairro..."></textarea>
+                    
+                    <label>Forma de Pagamento:</label>
+                    <select id="cliente-pagamento" class="form-select">
+                        <option value="Pix">Pix</option>
+                        <option value="Dinheiro">Dinheiro (Levar troco)</option>
+                        <option value="Cartão">Cartão na Entrega</option>
+                    </select>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Voltar</button>
+                    <button type="button" class="btn btn-success" onclick="enviarPedidoZap()">
+                        🚀 Enviar Pedido no Zap
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <button id="btn-carrinho" class="btn btn-success rounded-pill p-3 shadow carrinho-flutuante" data-bs-toggle="modal" data-bs-target="#modalCarrinho">
+        🛒 Ver Carrinho (<span id="qtd-carrinho">0</span>)
+    </button>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        let carrinho = [];
+        const zapLoja = "{{ zap_loja }}"; // Vem do Python
+
+        function adicionarAoCarrinho(nome, preco) {
+            carrinho.push({ nome, preco });
+            atualizarCarrinho();
+        }
+
+        function atualizarCarrinho() {
+            const lista = document.getElementById('lista-itens');
+            const totalSpan = document.getElementById('total-valor');
+            const qtdSpan = document.getElementById('qtd-carrinho');
+            const btnCarrinho = document.getElementById('btn-carrinho');
+            
+            lista.innerHTML = '';
+            let total = 0;
+
+            carrinho.forEach((item, index) => {
+                total += item.preco;
+                lista.innerHTML += `
+                    <li class="list-group-item d-flex justify-content-between align-items-center">
+                        ${item.nome} - R$ ${item.preco.toFixed(2)}
+                        <button class="btn btn-danger btn-sm" onclick="removerItem(${index})">X</button>
+                    </li>`;
+            });
+
+            totalSpan.innerText = total.toFixed(2);
+            qtdSpan.innerText = carrinho.length;
+
+            // Mostra botão se tiver item
+            if (carrinho.length > 0) {
+                btnCarrinho.style.display = 'block';
+            } else {
+                btnCarrinho.style.display = 'none';
+            }
+        }
+
+        function removerItem(index) {
+            carrinho.splice(index, 1);
+            atualizarCarrinho();
+        }
+
+        function enviarPedidoZap() {
+            const nome = document.getElementById('cliente-nome').value;
+            const endereco = document.getElementById('cliente-endereco').value;
+            const pagamento = document.getElementById('cliente-pagamento').value;
+            const total = document.getElementById('total-valor').innerText;
+
+            if (!nome || !endereco) {
+                alert("Por favor, preencha nome e endereço!");
+                return;
+            }
+
+            // Construir a mensagem do Zap
+            let mensagem = `*NOVO PEDIDO DO SITE* 🍔\n\n`;
+            mensagem += `*Cliente:* ${nome}\n`;
+            mensagem += `*Endereço:* ${endereco}\n`;
+            mensagem += `*Pagamento:* ${pagamento}\n\n`;
+            mensagem += `*Itens do Pedido:*\n`;
+            
+            carrinho.forEach(item => {
+                mensagem += `- ${item.nome} (R$ ${item.preco.toFixed(2)})\n`;
+            });
+
+            mensagem += `\n*TOTAL: R$ ${total}*`;
+
+            // Codificar para URL
+            const url = `https://wa.me/${zapLoja}?text=${encodeURIComponent(mensagem)}`;
+            
+            // Abrir WhatsApp
+            window.open(url, '_blank');
+        }
+    </script>
+</body>
+</html>
